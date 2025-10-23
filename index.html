@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gamificação — Enchentes, Alertas, Encostas e Queimadas (4 perguntas)</title>
+<style>
+  :root{--bg:#f3f4f6;--card:#fff;--ink:#0f172a;--muted:#475569;--accent:#2563eb;--accent2:#16a34a;--warn:#ef4444;--good:#10b981}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  .wrap{max-width:1100px;margin:36px auto;padding:16px}
+  .center{text-align:center}
+  h1{font-size:32px;margin:0 0 6px}
+  .sub{color:#334155;margin:0 0 20px}
+  .btn{appearance:none;border:0;border-radius:12px;cursor:pointer;font-weight:700}
+  .btn.primary{background:var(--accent);color:#fff;padding:14px 26px}
+  .btn.ghost{background:#e5e7eb;color:#111827;padding:10px 18px}
+  .btn.green{background:var(--good);color:#fff;padding:10px 18px}
+  .card{background:var(--card);border-radius:18px;box-shadow:0 20px 40px rgba(0,0,0,.08);padding:24px}
+  .row{display:grid;grid-template-columns:1fr;gap:18px}
+  @media(min-width:900px){.row{grid-template-columns:1.1fr .9fr}}
+
+  .hdr{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e5e7eb;padding-bottom:14px;margin-bottom:18px}
+  .timer{background:#e5e7eb;color:#111827;border-radius:10px;padding:10px 16px;font:700 24px/1 monospace}
+  .bar{height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden;margin:10px 0 22px}
+  .bar>i{display:block;height:100%;width:100%;background:var(--accent);transition:width 1s linear}
+
+  .col-ask{background:#eef2ff;border-left:6px solid #3b82f6;border-radius:14px;padding:18px 18px 10px;display:flex;flex-direction:column;min-height:420px}
+  .col-ask h3{margin:0 0 10px;color:#1e40af}
+  #question-text{text-align:justify;hyphens:auto;flex:1 1 auto;font-size:24px;white-space:pre-wrap}
+  .panel-footer{position:sticky;bottom:0;background:#eef2ff;border-top:1px solid #c7d2fe;padding:10px 6px 6px;margin-top:10px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .font-range{width:160px}
+
+  figure.img{margin:0;background:#fff;border-radius:14px;box-shadow:0 10px 24px rgba(0,0,0,.06);padding:10px}
+  .img .img-wrap{min-height:260px}
+  .img img{width:100%;height:auto;display:block}
+  .caption{font-size:.9rem;color:#475569;margin-top:6px}
+
+  .support{background:#ecfdf5;border-left:6px solid #10b981;border-radius:14px;padding:18px}
+  .support h3{margin:0 0 8px;color:#065f46}
+  .support-footer{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:12px}
+
+  .controls{display:flex;gap:10px;justify-content:center;border-top:1px solid #e5e7eb;margin-top:14px;padding-top:14px}
+  #toast{position:fixed;right:12px;bottom:12px;background:#111827;color:#fff;border-radius:10px;padding:10px 12px;font-size:.9rem;box-shadow:0 10px 20px rgba(0,0,0,.25);display:none;max-width:380px}
+  select, input[type="range"]{accent-color:#2563eb}
+
+  /* Start screen controls layout */
+  .start-grid{display:grid;grid-template-columns:1fr;gap:14px;margin:16px 0}
+  @media(min-width:720px){.start-grid{grid-template-columns:1fr 1fr}}
+  .field{background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px}
+  .label{font-size:.9rem;color:#475569;margin-bottom:6px}
+</style>
+</head>
+<body>
+<!-- CAPA / INÍCIO -->
+<div id="start" class="wrap center">
+  <h1>Gestão de Riscos — Enchentes, Alertas, Encostas e Queimadas</h1>
+  <p class="sub">Jogo interativo com leitura por voz, timers e imagens (4 perguntas)</p>
+  <div class="card" style="text-align:left">
+    <div class="start-grid">
+      <div class="field">
+        <div class="label">Voz do narrador (TTS)</div>
+        <select id="startVoice" title="Voz do narrador" style="width:100%"></select>
+        <small style="color:#64748b;display:block;margin-top:6px">A voz escolhida será usada em toda a atividade.</small>
+      </div>
+      <div class="field">
+        <div class="label">Som de alerta ao final do tempo</div>
+        <select id="alertSelect" style="width:100%">
+          <option value="siren" selected>Sirene 5s (padrão)</option>
+          <option value="beep">Bip curto 5s</option>
+          <option value="mute">Sem som (apenas aviso e voz)</option>
+        </select>
+        <small style="color:#64748b;display:block;margin-top:6px">O alerta toca quando restam 30s (pergunta) e 45s (apoio).</small>
+      </div>
+    </div>
+    <div class="center" style="margin-top:8px">
+      <button id="startBtn" class="btn primary">Iniciar Atividade</button>
+      <p class="sub" style="margin-top:10px">Funciona offline • TTS do navegador • Substitua imagens por <code>p1.png</code>, <code>p2.png</code>…</p>
+    </div>
+  </div>
+</div>
+
+<!-- JOGO -->
+<div id="game" class="wrap card" style="display:none">
+  <div class="hdr">
+    <h2 id="title" style="margin:0;font-size:22px">—</h2>
+    <div style="display:flex;gap:8px;align-items:center">
+      <!-- voz pré-selecionada na capa; aqui só exibimos o nome -->
+      <div id="voiceBadge" class="btn green" title="Voz selecionada" style="cursor:default"></div>
+      <div id="timer" class="timer">00:00</div>
+    </div>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+
+  <!-- Pergunta -->
+  <div id="ask" class="row" style="display:none">
+    <div class="col-ask">
+      <h3>Copie a pergunta em seu caderno:</h3>
+      <div id="question-text"></div>
+      <div class="panel-footer">
+        <div>
+          <label for="qFont" style="font-size:.85rem;color:#1e40af">Tamanho</label>
+          <input id="qFont" class="font-range" type="range" min="18" max="40" value="24">
+        </div>
+        <button id="speakQ" class="btn primary" style="padding:10px 14px">Ouvir Pergunta</button>
+      </div>
+    </div>
+    <figure class="img">
+      <div id="qImg" class="img-wrap"></div>
+      <figcaption id="qCap" class="caption"></figcaption>
+    </figure>
+  </div>
+
+  <!-- Apoio -->
+  <div id="support" class="support" style="display:none">
+    <div style="display:flex;gap:14px;align-items:flex-start;justify-content:space-between">
+      <div style="flex:1">
+        <h3>Use o texto abaixo para responder:</h3>
+        <div id="support-text" style="font-size:20px;white-space:pre-wrap"></div>
+        <div class="support-footer">
+          <div>
+            <label for="sFont" style="font-size:.85rem;color:#065f46">Tamanho</label>
+            <input id="sFont" class="font-range" type="range" min="18" max="36" value="20">
+          </div>
+          <button id="speakS" class="btn green" style="padding:10px 14px">Ouvir Texto</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="prev" class="btn ghost">Anterior</button>
+    <button id="pause" class="btn" style="background:#f59e0b;color:#111827;padding:12px 22px">Pausar</button>
+    <button id="next" class="btn ghost">Próximo</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ========= PERGUNTAS / APOIO / IMAGENS ========= */
+const activities = [
+  {
+    // P1 — Sensoriamento remoto + SIG (enchentes)
+    question: 'Pergunta 1 (curta): Em um “modo campanha” contra enchentes, por que combinar sensoriamento remoto + SIG costuma dar mais resultado do que usar só um deles? Dê um exemplo local.',
+    support: `Texto de apoio 1 (lúdico-didático): Imagine montar o “time ideal” no seu jogo favorito. O sensoriamento remoto é o scout que enxerga o mapa inteiro (satélites mostrando onde a chuva caiu e onde a vegetação sumiu). O SIG é o técnico que cruza estatísticas: altitude, ocupação do solo, proximidade do rio, densidade de casas. O dilema: investir tudo no scout (visão ampla) ou no técnico (análise profunda)? Vozes conceituais: monitoramento×alerta e prevenção×mitigação. Metáfora: buffs/nerfs — ao combinar funções, o “buff” é integrar camadas e rodar modelos preditivos que estimam onde a água vai chegar primeiro. Conclusão aberta: quando o bairro tem conectividade ruim, o que priorizar para que o alerta chegue a todos?`,
+    inlineSVG: `
+    <svg viewBox="0 0 1200 700" xmlns="http://www.w3.org/2000/svg" aria-label="Remoto + SIG para enchentes">
+      <rect width="1200" height="700" fill="#ffffff"/>
+      <text x="40" y="48" style="font:700 26px Inter,Arial;fill:#0f172a">Sensoriamento Remoto + SIG — Enchentes</text>
+      <text x="40" y="78" style="font:400 16px Inter,Arial;fill:#334155">Camadas integradas → predição de áreas alagáveis</text>
+      <rect x="60" y="110" width="1080" height="520" rx="18" fill="#f8fafc" stroke="#e2e8f0"/>
+      <!-- camadas -->
+      <g>
+        <rect x="90" y="150" width="300" height="160" rx="12" fill="#e0f2fe" stroke="#7dd3fc"/>
+        <text x="110" y="180" style="font:700 16px Inter;fill:#0e7490">Satélite (chuva/vegetação)</text>
+        <rect x="450" y="150" width="300" height="160" rx="12" fill="#ecfdf5" stroke="#86efac"/>
+        <text x="470" y="180" style="font:700 16px Inter;fill:#14532d">SIG (relevo/ocupação)</text>
+        <rect x="810" y="150" width="300" height="160" rx="12" fill="#fef3c7" stroke="#fcd34d"/>
+        <text x="830" y="180" style="font:700 16px Inter;fill:#92400e">Modelo preditivo</text>
+      </g>
+      <!-- setas de integração -->
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 10,5 0,10Z" fill="#64748b"/></marker></defs>
+      <path d="M390,230 C430,240 460,240 450,230" stroke="#64748b" stroke-width="4" fill="none" marker-end="url(#arr)"/>
+      <path d="M750,230 C790,240 820,240 810,230" stroke="#64748b" stroke-width="4" fill="none" marker-end="url(#arr)"/>
+      <!-- mapa simplificado com áreas de risco -->
+      <g transform="translate(120,340)">
+        <rect width="960" height="250" rx="14" fill="#fff" stroke="#e5e7eb"/>
+        <rect x="20" y="20" width="300" height="210" rx="10" fill="#dbeafe"/>
+        <rect x="360" y="20" width="300" height="210" rx="10" fill="#dcfce7"/>
+        <rect x="700" y="20" width="240" height="210" rx="10" fill="#fee2e2"/>
+        <text x="40" y="50" style="font:600 14px Inter;fill:#1d4ed8">Chuva acumulada</text>
+        <text x="380" y="50" style="font:600 14px Inter;fill:#166534">Declividade / uso do solo</text>
+        <text x="720" y="50" style="font:600 14px Inter;fill:#991b1b">Mapa de risco</text>
+        <circle cx="820" cy="140" r="50" fill="#ef4444" opacity=".7"/>
+        <circle cx="900" cy="110" r="30" fill="#f97316" opacity=".7"/>
+      </g>
+    </svg>`,
+    caption: 'Camadas (chuva, relevo, uso) integradas no SIG para prever áreas de alagamento.'
+  },
+  {
+    // P2 — Sistemas de alerta por SMS x multicanais
+    question: 'Pergunta 2 (curta): Sistemas de alerta por SMS devem ser iguais em bairros com internet estável e em áreas rurais sem sinal? Justifique pensando em acesso desigual.',
+    support: `Texto de apoio 2 (lúdico-didático): Pense num festival com vários palcos: alguns têm telões 4K; outros, só caixas de som. No “palco” do centro, o app notifica em segundos; no “palco” rural, o sinal falha. Dilema: um único padrão (eficiente onde há rede) ou múltiplos canais (rádio comunitária, carro de som, sirenes)? Vozes: acesso amplo×acesso restrito; monitoramento×comunicação. Metáfora: playlist que toca em qualquer caixinha — o sistema ideal mistura SMS, rádio local e rotas de abrigo impressas. Conclusão aberta: como medir se o alerta realmente alcançou quem mais precisa?`,
+    inlineSVG: `
+    <svg viewBox="0 0 1200 700" xmlns="http://www.w3.org/2000/svg" aria-label="Multicanais de alerta">
+      <rect width="1200" height="700" fill="#ffffff"/>
+      <text x="40" y="48" style="font:700 26px Inter,Arial;fill:#0f172a">Alerta de Emergência — Multicanais</text>
+      <text x="40" y="78" style="font:400 16px Inter,Arial;fill:#334155">SMS, rádio, sirenes e carros de som</text>
+      <rect x="60" y="110" width="1080" height="520" rx="18" fill="#f8fafc" stroke="#e2e8f0"/>
+      <g transform="translate(100,150)">
+        <rect width="260" height="160" rx="12" fill="#dbeafe" stroke="#93c5fd"/>
+        <text x="12" y="24" style="font:700 16px Inter;fill:#1d4ed8">SMS / App</text>
+        <rect x="300" width="260" height="160" rx="12" fill="#dcfce7" stroke="#86efac"/>
+        <text x="312" y="24" style="font:700 16px Inter;fill:#166534">Rádio comunitária</text>
+        <rect x="600" width="240" height="160" rx="12" fill="#fee2e2" stroke="#fecaca"/>
+        <text x="612" y="24" style="font:700 16px Inter;fill:#b91c1c">Sirene</text>
+        <rect x="870" width="190" height="160" rx="12" fill="#fef3c7" stroke="#fde68a"/>
+        <text x="882" y="24" style="font:700 16px Inter;fill:#92400e">Carro de som</text>
+      </g>
+      <defs><marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 10,5 0,10Z" fill="#64748b"/></marker></defs>
+      <path d="M190,320 C300,340 420,360 540,380" stroke="#64748b" stroke-width="4" fill="none" marker-end="url(#arr2)"/>
+      <path d="M430,320 C540,340 660,360 780,380" stroke="#64748b" stroke-width="4" fill="none" marker-end="url(#arr2)"/>
+      <path d="M720,320 C820,340 920,360 1020,380" stroke="#64748b" stroke-width="4" fill="none" marker-end="url(#arr2)"/>
+      <g transform="translate(120,420)">
+        <rect width="960" height="180" rx="12" fill="#fff" stroke="#e5e7eb"/>
+        <text x="20" y="46" style="font:700 16px Inter;fill:#0f172a">Princípio</text>
+        <text x="20" y="76" style="font:400 14px Inter;fill:#334155">Múltiplos canais → maior alcance em áreas com acesso desigual</text>
+        <circle cx="780" cy="100" r="10" fill="#22c55e"/><text x="800" y="105" style="font:600 14px Inter;fill:#065f46">Redundância</text>
+      </g>
+    </svg>`,
+    caption: 'Arquitetura multicanal: onde não há rede, rádios e sirenes cobrem a lacuna.'
+  },
+  {
+    // P3 — V/F Encostas com moradias precárias
+    question: `Pergunta 3 Encostas com moradias precárias — complete ( ) com V ou F. Enunciado (V/F):\n1. ( ) Em encostas já encharcadas, umidade do solo pode sinalizar risco mais cedo do que apenas a chuva acumulada.\n2. ( ) Usar só chuva acumulada, sem calibragem local, diminui os falsos positivos.\n3. ( ) Onde quase não há sensores no solo, chuva acumulada de estações próximas e radar/satélite não servem para nada no alerta.\n4. ( ) Umidade do solo e chuva acumulada se complementam; usar as duas tende a reduzir incertezas do modelo.`,
+    support: `(1) Pense no campeonato: a umidade do solo é o medidor de stamina da encosta. Quando o terreno está “cansado” (saturado), até chuva fraca pode virar gatilho. Por isso, em áreas já encharcadas, o sensor de umidade costuma “apitar” antes do acumulado diário.\n(2) Só olhar chuva acumulada e ignorar o terreno é como escalar o time sem conhecer o gramado. Inclinação, tipo de solo (argiloso×arenoso) e cobertura vegetal mudam os limiares; sem calibragem local, aumentam os falsos positivos/negativos.\n(3) Se faltam sensores no solo, dá para começar com chuva acumulada (estações próximas, radar/satélite) como solução mínimo-viável, e combinar com observação comunitária (rachaduras, surgências de água) e rondas da Defesa Civil. Não é perfeito, mas já previne melhor do que ficar no escuro.\n(4) Os indicadores se complementam: a chuva mostra a “força do ataque” do clima; a umidade revela a “defesa” do terreno. Juntos, alimentam o modelo preditivo e reduzem incertezas para decidir quando acionar o alerta e onde priorizar equipes.`,
+    inlineSVG: `
+    <svg viewBox="0 0 1200 700" xmlns="http://www.w3.org/2000/svg" aria-label="Encostas — V ou F">
+      <rect width="1200" height="700" fill="#ffffff"/>
+      <text x="40" y="48" style="font:700 26px Inter,Arial;fill:#0f172a">Encostas — Umidade do Solo × Chuva</text>
+      <text x="40" y="78" style="font:400 16px Inter,Arial;fill:#334155">Complete: V ou F</text>
+      <rect x="60" y="110" width="1080" height="520" rx="18" fill="#f8fafc" stroke="#e2e8f0"/>
+      <!-- colunas de V/F -->
+      <g transform="translate(100,150)">
+        <rect width="440" height="180" rx="12" fill="#ecfeff" stroke="#a5f3fc"/>
+        <text x="16" y="30" style="font:700 16px Inter;fill:#0ea5e9">Umidade “apita” antes?</text>
+        <circle cx="380" cy="110" r="16" fill="#f1f5f9" stroke="#94a3b8"/><text x="374" y="116" style="font:700 14px Inter;fill:#475569">V</text>
+        <circle cx="420" cy="110" r="16" fill="#f1f5f9" stroke="#94a3b8"/><text x="414" y="116" style="font:700 14px Inter;fill:#475569">F</text>
+      </g>
+      <g transform="translate(100,360)">
+        <rect width="440" height="180" rx="12" fill="#fef2f2" stroke="#fecaca"/>
+        <text x="16" y="30" style="font:700 16px Inter;fill:#b91c1c">Só chuva diminui falsos +?</text>
+        <circle cx="380" cy="110" r="16" fill="#f1f5f9" stroke="#94a3b8"/><text x="374" y="116" style="font:700 14px Inter;fill:#475569">V</text>
+        <circle cx="420" cy="110" r="16" fill="#f1f5f9" stroke="#94a3b8"/><text x="414" y="116" style="font:700 14px Inter;fill:#475569">F</text>
+      </g>
+      <g transform="translate(580,150)">
+        <rect width="520" height="180" rx="12" fill="#fef3c7" stroke="#fde68a"/>
+        <text x="16" y="30" style="font:700 16px Inter;fill:#92400e">Sem sensores nada funciona?</text>
+        <circle cx="460" cy="110" r="16" fill="#f1f5f9" stroke="#94a3b8"/><text x="454" y="116" style="font:700 14px Inter;fill:#475569">V</text>
+        <circle cx="500" cy="110" r="16" fill="#f1f5f9" stroke="#94a3b8"/><text x="494" y="116" style="font:700 14px Inter;fill:#475569">F</text>
+      </g>
+      <g transform="translate(580,360)">
+        <rect width="520" height="180" rx="12" fill="#dcfce7" stroke="#86efac"/>
+        <text x="16" y="30" style="font:700 16px Inter;fill:#166534">Complementaridade reduz incerteza?</text>
+        <circle cx="460" cy="110" r="16" fill="#f1f5f9" stroke="#94a3b8"/><text x="454" y="116" style="font:700 14px Inter;fill:#475569">V</text>
+        <circle cx="500" cy="110" r="16" fill="#f1f5f9" stroke="#94a3b8"/><text x="494" y="116" style="font:700 14px Inter;fill:#475569">F</text>
+      </g>
+    </svg>`,
+    caption: 'Indicadores combinados (umidade + chuva) dão melhor sinal para acionar o alerta.'
+  },
+  {
+    // P4 — Drones x Satélites (queimadas)
+    question: 'Pergunta 4 (curta): Para monitorar queimadas, drones substituem satélites ou trabalham melhor como dupla? Explique com uma situação realista.',
+    support: `Texto de apoio 4 (lúdico-didático): Pense no seu time com um “olheiro” que vê o estádio todo (satélite) e um “carrinho” rápido na beira do campo (drone). O olheiro detecta focos distantes diariamente; o carrinho confirma no detalhe, mesmo com nuvem baixa, guiando a brigada. Dilema: custo e autonomia do drone vs. cobertura e repetição do satélite. Vozes: escala×resolução; monitoramento×resposta. Metáfora: GPS + câmera de ação. Conclusão aberta: em regiões com poucos recursos, qual combinação mínimo-viável você implementaria primeiro?`,
+    inlineSVG: `
+    <svg viewBox="0 0 1200 700" xmlns="http://www.w3.org/2000/svg" aria-label="Satélite + Drone — Queimadas">
+      <rect width="1200" height="700" fill="#ffffff"/>
+      <text x="40" y="48" style="font:700 26px Inter,Arial;fill:#0f172a">Queimadas — Satélites + Drones</text>
+      <text x="40" y="78" style="font:400 16px Inter,Arial;fill:#334155">Cobertura ampla × verificação detalhada</text>
+      <rect x="60" y="110" width="1080" height="520" rx="18" fill="#f8fafc" stroke="#e2e8f0"/>
+      <!-- satélite -->
+      <g transform="translate(100,150)">
+        <rect width="360" height="160" rx="12" fill="#e0e7ff" stroke="#c7d2fe"/>
+        <text x="14" y="28" style="font:700 16px Inter;fill:#4338ca">Satélite (diário)</text>
+        <circle cx="300" cy="120" r="18" fill="#a78bfa"/>
+        <circle cx="330" cy="100" r="10" fill="#a78bfa"/>
+      </g>
+      <!-- drone -->
+      <g transform="translate(520,150)">
+        <rect width="300" height="160" rx="12" fill="#dcfce7" stroke="#86efac"/>
+        <text x="14" y="28" style="font:700 16px Inter;fill:#166534">Drone (resposta)</text>
+        <rect x="230" y="110" width="40" height="10" rx="5" fill="#16a34a"/>
+        <rect x="210" y="120" width="80" height="6" rx="3" fill="#16a34a"/>
+      </g>
+      <!-- foco e setas -->
+      <defs><marker id="arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 10,5 0,10Z" fill="#64748b"/></marker></defs>
+      <g transform="translate(860,140)">
+        <rect width="260" height="170" rx="12" fill="#fee2e2" stroke="#fecaca"/>
+        <text x="14" y="28" style="font:700 16px Inter;fill:#b91c1c">Foco detectado</text>
+        <circle cx="210" cy="120" r="20" fill="#ef4444"/>
+      </g>
+      <path d="M460,230 C540,240 620,250 860,220" stroke="#64748b" stroke-width="4" fill="none" marker-end="url(#arr3)"/>
+      <path d="M670,230 C740,240 820,260 930,260" stroke="#64748b" stroke-width="4" fill="none" marker-end="url(#arr3)"/>
+    </svg>`,
+    caption: 'Satélite aponta; drone confirma no detalhe e guia a brigada em campo.'
+  }
+];
+
+/* ========= AVISOS ========= */
+const notices = [
+  'Atenção! Faltam poucos instantes… conclua sua ideia!',
+  'Reta final: organize os argumentos e finalize!',
+  'Quem ainda está pensando, hora de escrever!',
+  'Últimos segundos — feche a resposta!',
+  'Bora, equipe! Entreguem o raciocínio!',
+  'Tempo curto! Priorize os pontos principais!',
+  'Capriche no fechamento: quase lá!',
+  'Conclua agora e respire! Você consegue!',
+  'Sintetize a resposta agora!',
+  'Checklist mental ok? Envie!'
+];
+
+/* ========= ELEMENTOS ========= */
+const start = document.getElementById('start');
+const game  = document.getElementById('game');
+const startBtn = document.getElementById('startBtn');
+const startVoiceSel = document.getElementById('startVoice');
+const alertSelect = document.getElementById('alertSelect');
+
+const title = document.getElementById('title');
+const timerBox = document.getElementById('timer');
+const bar = document.getElementById('bar');
+const voiceBadge = document.getElementById('voiceBadge');
+
+const ask = document.getElementById('ask');
+const qText = document.getElementById('question-text');
+const qImg = document.getElementById('qImg');
+const qCap = document.getElementById('qCap');
+
+const support = document.getElementById('support');
+const sText = document.getElementById('support-text');
+
+const prev = document.getElementById('prev');
+const next = document.getElementById('next');
+const pauseBtn = document.getElementById('pause');
+
+const speakQ = document.getElementById('speakQ');
+const speakS = document.getElementById('speakS');
+
+const qFont = document.getElementById('qFont');
+const sFont = document.getElementById('sFont');
+const toast = document.getElementById('toast');
+
+/* ========= ESTADO ========= */
+let idx = 0;              // índice da pergunta atual
+let questionPhase = true; // true = pergunta; false = texto de apoio
+let paused = false;       // status do timer
+let interval = null;      // controle do setInterval
+let left = 0;             // segundos restantes
+let chosenVoiceName = ''; // voz selecionada na capa
+let alertMode = 'siren';  // siren | beep | mute
+
+const QUESTION_TIME = 120; // 2 min
+const SUPPORT_TIME  = 300; // 5 min
+
+/* ========= HELPERS ========= */
+function rand(arr){ return arr[Math.floor(Math.random()*arr.length)] }
+function showToast(msg){
+  toast.textContent = msg; toast.style.display='block';
+  clearTimeout(showToast._t); toast._t = setTimeout(()=> toast.style.display='none', 6000);
+}
+function playAlert(sec=5){
+  if(alertMode==='mute') return; // silencioso
+  (alertMode==='beep'? beep : siren)(sec);
+}
+function siren(sec=5){
+  try{
+    if(siren._run) return; siren._run=true;
+    const AC = window.AudioContext||window.webkitAudioContext; const ctx=new AC();
+    const osc=ctx.createOscillator(), g=ctx.createGain(); g.gain.value=0.06;
+    osc.type='sine'; osc.frequency.value=600; osc.connect(g); g.connect(ctx.destination); osc.start();
+    let up=true; const it=setInterval(()=>{ osc.frequency.setTargetAtTime(up?1200:600, ctx.currentTime, .05); up=!up; },300);
+    setTimeout(()=>{ clearInterval(it); osc.stop(); g.disconnect(); osc.disconnect(); ctx.close(); siren._run=false; }, sec*1000);
+  }catch(e){}
+}
+function beep(sec=5){
+  try{
+    const AC = window.AudioContext||window.webkitAudioContext; const ctx=new AC();
+    const g=ctx.createGain(); g.gain.value=0.08; g.connect(ctx.destination);
+    let t=0, beeps = Math.max(1, Math.floor(sec*2));
+    for(let i=0;i<beeps;i++){
+      const o=ctx.createOscillator(); o.type='square'; o.frequency.value=880;
+      o.connect(g); o.start(ctx.currentTime+t); o.stop(ctx.currentTime+t+0.15); t+=0.4;
+    }
+    setTimeout(()=>{ g.disconnect(); ctx.close(); }, (sec+1)*1000);
+  }catch(e){}
+}
+function updateTimer(){
+  const m = Math.floor(left/60), s = left%60;
+  timerBox.textContent = (m<10?'0'+m:m)+':'+(s<10?'0'+s:s);
+  const total = questionPhase?QUESTION_TIME:SUPPORT_TIME;
+  bar.style.width = Math.max(0,(left/total)*100)+'%';
+  if(questionPhase && left===30){ const msg=rand(notices); showToast(msg); speak(msg); playAlert(5); }
+  if(!questionPhase && left===45){ const msg=rand(notices); showToast(msg); speak(msg); playAlert(5); }
+}
+function runTimer(dur){
+  clearInterval(interval); left = dur; updateTimer();
+  interval = setInterval(()=>{ if(!paused){ left--; updateTimer(); if(left<0){ clearInterval(interval); advance(); } } },1000);
+}
+function buildCandidates(n){ return ['p'+n+'.png','p'+n+'.svg','img/p'+n+'.png','img/p'+n+'.svg']; }
+function setMedia(act){
+  qImg.innerHTML=''; qCap.textContent = act.caption||'';
+  const n = idx+1; const cand = buildCandidates(n);
+  function tryNext(){
+    const src = cand.shift(); if(!src){ qImg.innerHTML = act.inlineSVG || '<div class="caption">Coloque p'+n+'.png|svg na mesma pasta.</div>'; return; }
+    const img = new Image(); img.alt = act.caption||'Ilustração'; img.onload=()=>{ qImg.innerHTML=''; qImg.appendChild(img); };
+    img.onerror=tryNext; img.src = src;
+  } tryNext();
+}
+
+/* ========= TTS ========= */
+let voices=[];
+function loadVoicesInto(sel){
+  voices = speechSynthesis.getVoices();
+  sel.innerHTML='';
+  const pt = voices.filter(v=> (v.lang||'').toLowerCase().startsWith('pt'));
+  (pt.length?pt:voices).forEach(v=>{ const o=document.createElement('option'); o.value=v.name; o.textContent=v.name+' ('+v.lang+')'; sel.appendChild(o); });
+  const pick = voices.find(v=> (v.lang||'').toLowerCase().startsWith('pt-br')) || voices[0];
+  if(pick) sel.value = pick.name;
+}
+function speak(txt){
+  if(!('speechSynthesis' in window)) return;
+  const u=new SpeechSynthesisUtterance(txt); u.lang='pt-BR';
+  const v=voices.find(v=>v.name===chosenVoiceName) || voices.find(v=> (v.lang||'').toLowerCase().startsWith('pt-br')) || voices[0];
+  if(v) u.voice=v; speechSynthesis.speak(u);
+}
+
+/* ========= FLUXO ========= */
+function showQuestion(){
+  questionPhase = true;
+  const act = activities[idx];
+  title.textContent = 'Pergunta '+(idx+1)+' de '+activities.length;
+  qText.textContent = act.question;
+  setMedia(act);
+  support.style.display='none'; ask.style.display='';
+  runTimer(QUESTION_TIME);
+  applyFonts();
+}
+function showSupport(){
+  questionPhase = false;
+  const act = activities[idx];
+  title.textContent = 'Situação-Problema '+(idx+1)+' de '+activities.length;
+  sText.textContent = act.support;
+  ask.style.display='none'; support.style.display='';
+  runTimer(SUPPORT_TIME);
+}
+function advance(){
+  speechSynthesis.cancel();
+  if(questionPhase) showSupport();
+  else { idx++; if(idx<activities.length) showQuestion(); else game.innerHTML = '<h2 class="center" style="margin:40px 0;font-size:32px">Fim da Atividade!</h2>'; }
+}
+function back(){
+  speechSynthesis.cancel();
+  if(!questionPhase) showQuestion();
+  else if(idx>0){ idx--; showSupport(); }
+}
+function togglePause(){
+  paused = !paused; pauseBtn.textContent = paused? 'Retomar' : 'Pausar';
+  if(speechSynthesis.speaking){ paused? speechSynthesis.pause(): speechSynthesis.resume(); }
+}
+function applyFonts(){ qText.style.fontSize = (parseInt(qFont.value,10)||24)+'px'; sText.style.fontSize = (parseInt(sFont.value,10)||20)+'px'; }
+
+/* ========= EVENTOS ========= */
+speechSynthesis.onvoiceschanged = ()=> loadVoicesInto(startVoiceSel);
+setTimeout(()=> loadVoicesInto(startVoiceSel), 300);
+
+startBtn.onclick = ()=>{
+  // desbloqueia TTS
+  speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+  chosenVoiceName = startVoiceSel.value; alertMode = alertSelect.value;
+  voiceBadge.textContent = chosenVoiceName||'Voz padrão';
+  start.style.display='none'; game.style.display='';
+  showQuestion();
+};
+
+next.onclick = advance; prev.onclick = back; pauseBtn.onclick = togglePause;
+speakQ.onclick = ()=> speak(qText.textContent);
+speakS.onclick = ()=> speak(sText.textContent);
+qFont.oninput = applyFonts; sFont.oninput = applyFonts;
+
+/* ========= SELF-TEST ========= */
+window.__runTests__ = function(){
+  const required = ['start','game','startBtn','title','timer','bar','ask','question-text','support','support-text','prev','pause','next','startVoice','speakQ','speakS','qImg','qCap'];
+  const missing = required.filter(id=> !document.getElementById(id));
+  if(missing.length) console.error('IDs ausentes:', missing); else console.log('OK: elementos encontrados.');
+  // timers
+  left = 30; questionPhase = true; updateTimer();
+  left = 45; questionPhase = false; updateTimer();
+  // candidatos de imagem
+  const c1 = buildCandidates(1), c2 = buildCandidates(4);
+  console.log('[TEST] p1=>', c1, ' p4=>', c2);
+};
+</script>
+</body>
+</html>
